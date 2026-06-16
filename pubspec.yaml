@@ -1,0 +1,24 @@
+name: poker_ideias
+description: Aplicativo mobile PokerIdeias com Flutter e Supabase.
+publish_to: "none"
+
+version: 1.0.0+1
+
+environment:
+  sdk: ">=3.4.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  supabase_flutter: ^2.5.6
+  image_picker: ^1.1.2
+  provider: ^6.1.2
+  flip_card: ^0.7.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: true

@@ -194,53 +194,19 @@ windows/
 ## Relacionamentos
 
 ```mermaid
-erDiagram
-  AUTH_USERS ||--|| USER_PROGRESS : possui
-  AUTH_USERS ||--o{ USER_DRAWS : realiza
-  AUTH_USERS ||--o{ PROOFS : envia
-  CARDS ||--o{ USER_DRAWS : sorteada_em
-  CARDS ||--o{ PROOFS : comprovada_por
-  CARDS ||--o{ USER_PROGRESS : ultima_carta
+flowchart LR
+  auth["auth.users"]
+  progress["user_progress"]
+  draws["user_draws"]
+  proofs["proofs"]
+  cards["cards"]
 
-  AUTH_USERS {
-    uuid id
-    text email
-    jsonb raw_user_meta_data
-  }
-
-  CARDS {
-    uuid id
-    text title
-    text description
-    text category
-    integer xp_reward
-    boolean is_active
-  }
-
-  USER_PROGRESS {
-    uuid user_id
-    integer xp_total
-    integer level
-    integer streak_days
-    uuid last_card_id
-    timestamptz last_completed_at
-  }
-
-  USER_DRAWS {
-    uuid id
-    uuid user_id
-    uuid card_id
-    timestamptz drawn_at
-  }
-
-  PROOFS {
-    uuid id
-    uuid user_id
-    uuid card_id
-    text storage_url
-    timestamptz submitted_at
-    boolean validated
-  }
+  auth --> progress
+  auth --> draws
+  auth --> proofs
+  cards --> draws
+  cards --> proofs
+  cards --> progress
 ```
 
 ## Regras de negocio
@@ -268,60 +234,72 @@ erDiagram
 
 ```mermaid
 flowchart TD
-  A[Usuario abre app] --> B{Existe sessao?}
-  B -- Sim --> C[HomePage]
-  B -- Nao --> D[LoginPage]
-  D --> E{Modo}
-  E -- Login --> F[signInWithPassword]
-  E -- Cadastro --> G[signUp com metadados]
-  F --> H{Autenticado?}
-  G --> H
-  H -- Sim --> C
-  H -- Nao --> I[Mensagem de confirmacao de e-mail]
+  start["Usuario abre app"] --> session{"Existe sessao ativa?"}
+  session --> yesSession["Sim"]
+  session --> noSession["Nao"]
+  yesSession --> home["HomePage"]
+  noSession --> login["LoginPage"]
+  login --> mode{"Modo do formulario"}
+  mode --> loginMode["Login"]
+  mode --> signupMode["Cadastro"]
+  loginMode --> signIn["signInWithPassword"]
+  signupMode --> signUp["signUp com metadados"]
+  signIn --> authenticated{"Usuario autenticado?"}
+  signUp --> authenticated
+  authenticated --> yesAuth["Sim"]
+  authenticated --> noAuth["Nao"]
+  yesAuth --> home
+  noAuth --> confirmEmail["Mensagem de confirmacao de e-mail"]
 ```
 
 ## Saque de carta
 
 ```mermaid
 flowchart TD
-  A[Home bootstrap] --> B[Carrega progresso e limite]
-  B --> C[Restaura carta ativa nao paga]
-  C --> D[Usuario clica Sacar Carta]
-  D --> E[get_draw_limit_status]
-  E --> F{Pode sacar?}
-  F -- Nao --> G[Feedback de limite]
-  F -- Sim --> H[get_random_card]
-  H --> I[Insere user_draws]
-  I --> J[Atualiza last_card_id]
-  J --> K[Revela carta na UI]
+  bootstrap["Home bootstrap"] --> load["Carrega progresso e limite"]
+  load --> restore["Restaura carta ativa nao paga"]
+  restore --> clickDraw["Usuario clica em Sacar Carta"]
+  clickDraw --> limitStatus["RPC get_draw_limit_status"]
+  limitStatus --> canDraw{"Pode sacar?"}
+  canDraw --> noDraw["Nao"]
+  canDraw --> yesDraw["Sim"]
+  noDraw --> limitFeedback["Feedback de limite"]
+  yesDraw --> randomCard["RPC get_random_card"]
+  randomCard --> drawRecord["Insere registro em user_draws"]
+  drawRecord --> activeCard["Atualiza last_card_id"]
+  activeCard --> reveal["Revela carta na UI"]
 ```
 
 ## Pagamento de desafio com foto
 
 ```mermaid
 flowchart TD
-  A[Usuario captura foto] --> B[Upload para Storage proofs]
-  B --> C[Obtem publicUrl]
-  C --> D[RPC submit_proof_and_apply_xp]
-  D --> E{Carta ativa valida?}
-  E -- Nao --> F[Erro amigavel]
-  E -- Sim --> G{Ja existe prova do saque?}
-  G -- Sim --> F
-  G -- Nao --> H[Insere proof]
-  H --> I[Aplica XP, nivel, streak e bonus]
-  I --> J[Limpa last_card_id]
-  J --> K[Atualiza Home e feedback de sucesso]
+  capture["Usuario captura foto"] --> upload["Upload para Storage proofs"]
+  upload --> publicUrl["Obtem publicUrl"]
+  publicUrl --> submitProof["RPC submit_proof_and_apply_xp"]
+  submitProof --> activeValid{"Carta ativa valida?"}
+  activeValid --> invalidCard["Nao"]
+  activeValid --> validCard["Sim"]
+  invalidCard --> friendlyError["Erro amigavel"]
+  validCard --> duplicated{"Ja existe prova do saque?"}
+  duplicated --> duplicatedYes["Sim"]
+  duplicated --> duplicatedNo["Nao"]
+  duplicatedYes --> friendlyError
+  duplicatedNo --> insertProof["Insere registro em proofs"]
+  insertProof --> rewards["Aplica XP, nivel, streak e bonus"]
+  rewards --> clearCard["Limpa last_card_id"]
+  clearCard --> success["Atualiza Home e feedback de sucesso"]
 ```
 
 ## Historico
 
 ```mermaid
 flowchart TD
-  A[HistoryPage abre] --> B[HistoryViewModel.refreshPaidChallengeHistory]
-  B --> C[RPC get_paid_challenge_history]
-  C --> D[Agrupa provas por carta do usuario]
-  D --> E[Retorna ranking, XP total e vezes pagas]
-  E --> F[Renderiza lista ou estado vazio]
+  openHistory["HistoryPage abre"] --> refresh["HistoryViewModel refreshPaidChallengeHistory"]
+  refresh --> rpcHistory["RPC get_paid_challenge_history"]
+  rpcHistory --> groupCards["Agrupa provas por carta do usuario"]
+  groupCards --> payload["Retorna ranking, XP total e vezes pagas"]
+  payload --> render["Renderiza lista ou estado vazio"]
 ```
 
 ---
